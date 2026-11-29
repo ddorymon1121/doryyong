@@ -122,32 +122,76 @@ const jingle = (notes, gap, type='square') => notes.forEach((f,i)=>tone(f,type,g
 /* ---------- 캐릭터(픽셀 얼굴) ---------- */
 const N = 24;                       // 얼굴 도트 크기
 function makeFace(hurt){
-  const c = document.createElement('canvas'); c.width = c.height = N;
+  const c = document.createElement('canvas');
+  c.width = N;
+  c.height = N;
   const g = c.getContext('2d');
-  const px = (x,y,col,w=1,h=1) => { g.fillStyle = col; g.fillRect(x,y,w,h); };
-  const m = (N-1)/2;
-  for(let y=0;y<N;y++) for(let x=0;x<N;x++){
-    const d = Math.hypot(x-m,y-m);
-    if(d>12) continue;
-    let col = '#ff9f1c';
-    if(d>10.7) col = '#23222b';
-    else if(Math.hypot(x-m+2,y-m+2)>10.5) col = '#e07a0c';
-    px(x,y,col);
+
+  const px = (x, y, col, w = 1, h = 1) => {
+    g.fillStyle = col;
+    g.fillRect(Math.floor(x), Math.floor(y), w, h);
+  };
+
+  const m = (N - 1) / 2;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x - m, y - m);
+      if (d > 11.4) continue;
+
+      let col = '#dce4e8'; // 밝은 회청색 몸통
+      if (d > 10.1) col = '#85929e'; // 회색 외곽선
+      else if (Math.hypot(x - m + 2.5, y - m + 2.5) > 10.2) col = '#b8c4cc'; // 하단·측면 음영
+      px(x, y, col);
+    }
   }
-  // 잎사귀 & 껍질 점
-  px(11,2,'#6b3f16',2,3);
-  px(13,2,'#2d8a4e',5,1); px(13,3,'#52b788',6,1); px(14,4,'#2d8a4e',3,1);
-  px(5,7,'#ffc15c',2,2); px(18,18,'#c96a08'); px(5,17,'#c96a08'); px(19,8,'#c96a08');
-  const K = '#23222b';
-  const dots = (list) => list.forEach(([x,y]) => px(x,y,K));
-  if(hurt){
-    [[4,8],[6,9],[8,10],[8,11],[6,12],[4,13]].forEach(([x,y])=>px(x,y,K,3,2));      // >
-    [[17,8],[15,9],[13,10],[13,11],[15,12],[17,13]].forEach(([x,y])=>px(x,y,K,3,2)); // <
-    px(11,17,K,3,2);                                                                  // .
-  }else{
-    px(6,10,K,3,4); px(15,10,K,3,4); px(6,10,'#fff'); px(15,10,'#fff');
-    dots([[9,16],[10,17],[11,17],[12,17],[13,17],[14,16]]);
+
+  // 표면 점 무늬
+  const spots = [
+    [11, 4], [15, 5], [11, 13], [17, 19]
+  ];
+  spots.forEach(([x, y]) => px(x, y, '#9aa6b0', 1, 1));
+
+  const K = '#221f20'; // 눈·입 라인 색상
+  const C = '#ffc4d0'; // 볼터치 분홍
+  const T = '#f7a8b8'; // 혀 분홍
+
+  if (hurt) {
+    // 피격 표정
+    px(6, 9, K, 3, 1);
+    px(7, 10, K, 1, 1);
+    px(15, 9, K, 3, 1);
+    px(16, 10, K, 1, 1);
+
+    px(4, 12, C, 2, 1);
+    px(18, 12, C, 2, 1);
+
+    px(10, 15, K, 4, 2);
+    px(11, 16, T, 2, 1);
+  } else {
+    // 기본 눈
+    px(6, 8, K, 4, 4);
+    px(14, 8, K, 4, 4);
+
+    // 눈 하이라이트
+    px(7, 9, '#ffffff', 1, 1);
+    px(15, 9, '#ffffff', 1, 1);
+
+    // 볼터치
+    px(4, 12, C, 2, 2);
+    px(18, 12, C, 2, 2);
+
+    // 혀를 내민 입 모양
+    px(11, 14, K, 1, 2);
+    px(10, 15, K, 5, 1);
+    px(10, 16, K, 1, 2);
+    px(13, 16, K, 1, 1);
+    px(11, 18, K, 2, 1);
+    px(11, 16, T, 2, 2);
   }
+
+  return c;
+}
+
   return c;
 }
 const FACE = makeFace(false), FACE_HURT = makeFace(true);
