@@ -119,84 +119,92 @@ function tone(f, type='square', dur=.08, delay=0, vol=.13, slide){
 }
 const jingle = (notes, gap, type='square') => notes.forEach((f,i)=>tone(f,type,gap*1.5,i*gap));
 
-/* ---------- 캐릭터(픽셀 얼굴) ---------- */
-const N = 24; // 얼굴 도트 크기
+/* ------------- 캐릭터(픽셀 얼굴 - 26x26 전체 그리드) ------------- */
+const N = 26; // 얼굴 그리드 크기 (26x26)
 function makeFace(hurt){
   const c = document.createElement('canvas');
   c.width = N;
   c.height = N;
   const g = c.getContext('2d');
 
-  const px = (x, y, col, w = 1, h = 1) => {
-    g.fillStyle = col;
-    g.fillRect(Math.floor(x), Math.floor(y), w, h);
+  const palette = {
+    'O': '#85929E', // 외곽선
+    'B': '#DCE4E8', // 몸통 밝은 회청색
+    'S': '#B8C4CC', // 몸통 그림자
+    'D': '#9AA6B0', // 점 무늬
+    'E': '#221F20', // 눈 검은색
+    'W': '#FFFFFF', // 눈 하이라이트
+    'C': '#FFC4D0', // 볼터치 분홍
+    'M': '#221F20', // 입 윤곽선
+    'T': '#F7A8B8'  // 혀 분홍
   };
 
-  const m = (N - 1) / 2;
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const d = Math.hypot(x - m, y - m);
-      if (d > 11.4) continue;
-
-      let col = '#dce4e8'; // 밝은 회청색 몸통
-      if (d > 10.1) col = '#85929e'; // 회색 외곽선
-      else if (Math.hypot(x - m + 2.5, y - m + 2.5) > 10.2) col = '#b8c4cc'; // 하단·측면 음영
-      px(x, y, col);
-    }
-  }
-
-  // 표면 점 무늬
-  const spots = [
-    [11, 4], [15, 5], [11, 13], [17, 19]
+  const gridNormal = [
+    "..........................",
+    ".........OOOOOOOO.........",
+    ".......OOBBBBBBBBOO.......",
+    ".....OOBBBBBBBBBBBBOO.....",
+    "....OBBBBBBBDBBBBBBBBO....",
+    "...OBBBBBBBBBBBDBBBBBBO...",
+    "..OBBBBBBBBBBBBBBBBBBBBO..",
+    "..OBBBBBBBBBBBBBBBBBBBBO..",
+    ".OBBBBBBBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBEEEEBBBBBBEEEEBBBO.",
+    ".OBBBBEEWWEEBBBBEEWWEEBBO.",
+    ".OBBBBEWEEEEBBBBEEWEEEBBO.",
+    ".OBBBBEEWEEEBBBBEEEEWEBBO.",
+    ".OBBBBBEEEEBBBBBBEEEEBBBO.",
+    ".OBBBBBBBBDBBBBBBBBBBBBBO.",
+    ".OBBCCCCBBBBBBBBBBCCCCBBO.",
+    ".OBCCCCCCBBBBBBBBCCCCCCBO.",
+    ".OBCCCCCCBMBBBBBBCCCCCCBO.",
+    "..OBCCCCBMTMBBBBBCCCCBBO..",
+    "..OBBBBBBMTTMMMMMBBBBBBO..",
+    "...OBBBBBMTMBBBBBBBBBBO...",
+    "....OBBBBBMMBBBBBBDBBO....",
+    ".....OOBBBBBBBBBBBBOO.....",
+    ".......OOOOOOOOOOOO......."
   ];
-  spots.forEach(([x, y]) => px(x, y, '#9aa6b0', 1, 1));
 
-  const K = '#221f20'; // 눈·입 라인 색상
-  const C = '#ffc4d0'; // 볼터치 분홍
-  const T = '#f7a8b8'; // 혀 분홍
+  const gridHurt = [
+    "..........................",
+    ".........OOOOOOOO.........",
+    ".......OOBBBBBBBBOO.......",
+    ".....OOBBBBBBBBBBBBOO.....",
+    "....OBBBBBBBDBBBBBBBBO....",
+    "...OBBBBBBBBBBBDBBBBBBO...",
+    "..OBBBBBBBBBBBBBBBBBBBBO..",
+    "..OBBBBBBBBBBBBBBBBBBBBO..",
+    ".OBBBBBBBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBEEEBBBBBBEEEBBBBBO.",
+    ".OBBBBBBBEBBBBBBBEBBBBBBO.",
+    ".OBBBBBBBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBBBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBBBBBBBBBBBBBBBBBBO.",
+    ".OBBBBBBBBDBBBBBBBBBBBBBO.",
+    ".OBBCCCCBBBBBBBBBBCCCCBBO.",
+    ".OBCCCCCCBBBBBBBBCCCCCCBO.",
+    ".OBBBBBBBBBBBBBBBBBBBBBBO.",
+    "..OBBBBBBBMMMMBBBBBBBBBO..",
+    "..OBBBBBBBMTTMBBBBBBBBBO..",
+    "...OBBBBBBBMMMMBBBBBBBBO...",
+    "....OBBBBBBBBBBBBBDBBO....",
+    ".....OOBBBBBBBBBBBBOO.....",
+    ".......OOOOOOOOOOOO......."
+  ];
 
-  if (hurt) {
-    // 피격 표정
-    px(6, 9, K, 3, 1);
-    px(7, 10, K, 1, 1);
-    px(15, 9, K, 3, 1);
-    px(16, 10, K, 1, 1);
-
-    px(4, 12, C, 2, 1);
-    px(18, 12, C, 2, 1);
-
-    px(10, 15, K, 4, 2);
-    px(11, 16, T, 2, 1);
-  } else {
-    // 기본 눈
-    px(6, 8, K, 4, 4);
-    px(14, 8, K, 4, 4);
-
-    // 눈 하이라이트
-    px(7, 9, '#ffffff', 1, 1);
-    px(15, 9, '#ffffff', 1, 1);
-
-    // 볼터치
-    px(4, 12, C, 2, 2);
-    px(18, 12, C, 2, 2);
-
-    // 혀를 내민 입 모양
-    px(11, 14, K, 1, 2);
-    px(10, 15, K, 5, 1);
-    px(10, 16, K, 1, 2);
-    px(13, 16, K, 1, 1);
-    px(11, 18, K, 2, 1);
-    px(11, 16, T, 2, 2);
-  }
+  const grid = hurt ? gridHurt : gridNormal;
+  grid.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (palette[ch]) {
+        g.fillStyle = palette[ch];
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+  });
 
   return c;
-}
-const FACE = makeFace(false), FACE_HURT = makeFace(true);
-function drawFace(g, x, y, size, angle, hurt){
-  g.save(); g.translate(Math.round(x),Math.round(y)); g.rotate(angle);
-  g.imageSmoothingEnabled = false;
-  g.drawImage(hurt?FACE_HURT:FACE, -size/2, -size/2, size, size);
-  g.restore();
 }
 
 /* ---------- 만두 아이템(픽셀) ---------- */
