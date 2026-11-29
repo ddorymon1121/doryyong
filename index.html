@@ -120,7 +120,7 @@ function tone(f, type='square', dur=.08, delay=0, vol=.13, slide){
 const jingle = (notes, gap, type='square') => notes.forEach((f,i)=>tone(f,type,gap*1.5,i*gap));
 
 /* ---------- 캐릭터(픽셀 얼굴) ---------- */
-const N = 24;                       // 얼굴 도트 크기
+const N = 24; // 얼굴 도트 크기
 function makeFace(hurt){
   const c = document.createElement('canvas');
   c.width = N;
@@ -191,9 +191,6 @@ function makeFace(hurt){
 
   return c;
 }
-
-  return c;
-}
 const FACE = makeFace(false), FACE_HURT = makeFace(true);
 function drawFace(g, x, y, size, angle, hurt){
   g.save(); g.translate(Math.round(x),Math.round(y)); g.rotate(angle);
@@ -241,10 +238,10 @@ function buildStage(){
   bricks = []; items = [];
   const cols = 7, rows = Math.min(5+Math.floor((stage-1)/2), 7), shape = (stage-1)%4;
   for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
-    if(shape===1 && (r+c)%2) continue;                    // 체크무늬
-    if(shape===2 && Math.abs(c-3)>r+1) continue;          // 피라미드
-    if(shape===3 && (c===1||c===5)) continue;             // 기둥
-    const hp = r < (stage>=3 ? 2 : 1) ? 2 : 1;   // 윗줄은 두 번
+    if(shape===1 && (r+c)%2) continue;
+    if(shape===2 && Math.abs(c-3)>r+1) continue;
+    if(shape===3 && (c===1||c===5)) continue;
+    const hp = r < (stage>=3 ? 2 : 1) ? 2 : 1;
     bricks.push({c,r,hp,color:COLORS[r%COLORS.length]});
   }
   layoutBricks();
@@ -335,7 +332,6 @@ function update(dt){
     if(ball.wait<=0) launch();
     return;
   }
-  // 빠른 속도에서도 통과하지 않도록 잘게 나눠 이동
   const steps = Math.ceil(speed()*dt/5), s = dt/steps;
   for(let i=0;i<steps;i++){
     ball.x += ball.vx*s; ball.y += ball.vy*s;
@@ -354,7 +350,6 @@ function update(dt){
       const nx = Math.max(b.x,Math.min(ball.x,b.x+b.w)), ny = Math.max(b.y,Math.min(ball.y,b.y+b.h));
       const dx = ball.x-nx, dy = ball.y-ny;
       if(dx*dx+dy*dy > BALL_R*BALL_R) continue;
-      // 겹침이 얕은 방향으로 튕김
       const ox = BALL_R+b.w/2-Math.abs(ball.x-(b.x+b.w/2)), oy = BALL_R+b.h/2-Math.abs(ball.y-(b.y+b.h/2));
       if(ox<oy){ const d=Math.sign(ball.x-(b.x+b.w/2))||1; ball.vx=Math.abs(ball.vx)*d; ball.x+=ox*d; }
       else     { const d=Math.sign(ball.y-(b.y+b.h/2))||1; ball.vy=Math.abs(ball.vy)*d; ball.y+=oy*d; }
@@ -392,12 +387,10 @@ function label(t,x,y,color,size){
 }
 let clock = 0;
 function render(){
-  // 전작처럼 단계가 오르면 낮 → 저녁 → 밤
   const night = stage>=5;
   ctx.fillStyle = night?'#1e2235':stage>=3?'#5e81ac':'#8ecae6'; ctx.fillRect(0,0,W,H);
   if(night){ ctx.fillStyle='#fff3b0'; for(let i=0;i<18;i++) ctx.fillRect((i*73)%W,(i*97)%(H-80),4,4); }
   [[.1,.5,4],[.65,.64,3],[.35,.76,5]].forEach(([fx,fy,s])=>cloud(Math.round((fx*W+clock*s*2)%(W+60))-50,Math.round(H*fy),s));
-  // 바닥
   const f=H-22;
   ctx.fillStyle='#23222b'; ctx.fillRect(0,f,W,4);
   ctx.fillStyle='#52b788'; ctx.fillRect(0,f+4,W,8);
@@ -420,7 +413,6 @@ function render(){
 }
 
 function resize(){
-  const r = canvas.parentElement.getBoundingClientRect();
   const nw = Math.max(240,Math.floor(canvas.parentElement.clientWidth)), nh = Math.max(300,Math.floor(canvas.parentElement.clientHeight));
   if(nw===canvas.width && nh===canvas.height) return;
   const sx = nw/W, sy = nh/H;
@@ -433,8 +425,7 @@ let last = 0;
 function loop(t){
   const dt = Math.min((t-last)/1000||0,.033); last=t; clock+=dt;
   update(dt); render();
-  // 시작 화면 미리보기: 굴러가다가 가끔 >.<
-  if(state==='READY'){ const g=$('preview').getContext('2d'); g.clearRect(0,0,96,96); drawFace(g,48,48,72,clock*2,clock%2.4>1.8); }
+  if(state==='READY'){ const g=$('preview').getContext('2d'); g.clearRect(0,0,96,96); drawFace(g,48,48,88,clock*2,clock%2.4>1.8); }
   requestAnimationFrame(loop);
 }
 
@@ -445,7 +436,7 @@ addEventListener('keydown',e=>{
   if((e.key===' '||e.key==='Enter') && state!=='PLAYING'){ e.preventDefault(); startGame(); }
 });
 addEventListener('keyup',e=>{ if(KEYMAP[e.key]) keys[KEYMAP[e.key]]=false; });
-const pointerX = e => e.clientX - canvas.getBoundingClientRect().left - canvas.clientLeft;
+const pointerX = e => e.clientX - canvas.getBoundingClientRect().left;
 canvas.addEventListener('pointerdown',e=>{ canvas.setPointerCapture(e.pointerId); dragX=pointerX(e); });
 canvas.addEventListener('pointermove',e=>{ if(dragX!==null || e.pointerType==='mouse') dragX=pointerX(e); });
 ['pointerup','pointercancel'].forEach(n=>canvas.addEventListener(n,()=>dragX=null));
