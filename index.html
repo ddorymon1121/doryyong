@@ -162,7 +162,9 @@ function makeFace(hurt){
     "...OBBBBBMTMBBBBBBBBBBO...",
     "....OBBBBBMMBBBBBBDBBO....",
     ".....OOBBBBBBBBBBBBOO.....",
-    ".......OOOOOOOOOOOO......."
+    ".......OOOOOOOOOOOO.......",
+    "......OOBBOOOOOOBBOO......",
+    ".....OO..OO....OO..OO....."
   ];
 
   const gridHurt = [
@@ -189,7 +191,9 @@ function makeFace(hurt){
     "...OBBBBBBBMMMMBBBBBBBBO...",
     "....OBBBBBBBBBBBBBDBBO....",
     ".....OOBBBBBBBBBBBBOO.....",
-    ".......OOOOOOOOOOOO......."
+    ".......OOOOOOOOOOOO.......",
+    "......OOBBOOOOOOBBOO......",
+    ".....OO..OO....OO..OO....."
   ];
 
   const grid = hurt ? gridHurt : gridNormal;
@@ -204,6 +208,15 @@ function makeFace(hurt){
   });
 
   return c;
+}
+const FACE = makeFace(false), FACE_HURT = makeFace(true);
+function drawFace(g, x, y, size, angle, hurt){
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  g.rotate(angle);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(hurt ? FACE_HURT : FACE, -size / 2, -size / 2, size, size);
+  g.restore();
 }
 
 /* ---------- 만두 아이템(픽셀) ---------- */
@@ -223,268 +236,4 @@ const MANDU = [
 ];
 function drawMandu(g,x,y,type){
   const p = 2, left = Math.round(x-MANDU[0].length*p/2), top = Math.round(y-MANDU.length*p/2);
-  const pal = type==='W' ? {K:'#23222b',L:'#fff1cf',S:'#e3b873'} : {K:'#23222b',L:'#ffd0d6',S:'#e8808f'};
-  MANDU.forEach((row,r)=>[...row].forEach((ch,c)=>{ if(pal[ch]){ g.fillStyle=pal[ch]; g.fillRect(left+c*p,top+r*p,p,p); } }));
-  g.font=`16px ${FONT}`; g.textAlign='center';
-  g.fillStyle = type==='W' ? '#23222b' : '#c81e3a'; g.fillText(type,Math.round(x),top+20);
-}
-
-/* ---------- 게임 상태 ---------- */
-const BALL_R = 22, PAD_H = 16, ITEM_R = 16;
-const COLORS = [['#ef4444','#ff8a8a','#b91c1c'],['#ffca3a','#ffe699','#d49b17'],['#34d399','#a7f3d0','#059669'],['#3b82f6','#93c5fd','#1d4ed8'],['#a78bfa','#ddd6fe','#6d28d9']];
-let W=360, H=520, state='READY', score=0, stage=1, lives=3, broken=0, combo=0;
-let bricks=[], items=[], particles=[], texts=[];
-let best = 0; try{ best = +localStorage.getItem('gyul_brick_best') || 0; }catch(e){}
-const pad = {x:180, w:80, wideTime:0};
-const ball = {x:180, y:400, vx:0, vy:0, angle:0, spin:0, hurt:0, stuck:true, wait:0};
-const keys = {left:false,right:false}; let dragX = null;
-const padY = () => H-46;
-const speed = () => Math.min(370 + (stage-1)*30, 560) * Math.max(.85, Math.min(H/540,1.15));
-
-function buildStage(){
-  bricks = []; items = [];
-  const cols = 7, rows = Math.min(5+Math.floor((stage-1)/2), 7), shape = (stage-1)%4;
-  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
-    if(shape===1 && (r+c)%2) continue;
-    if(shape===2 && Math.abs(c-3)>r+1) continue;
-    if(shape===3 && (c===1||c===5)) continue;
-    const hp = r < (stage>=3 ? 2 : 1) ? 2 : 1;
-    bricks.push({c,r,hp,color:COLORS[r%COLORS.length]});
-  }
-  layoutBricks();
-}
-function layoutBricks(){
-  const gap=4, bw=(W-16-gap*6)/7, bh=Math.max(16,Math.min(24,H*.042));
-  bricks.forEach(b=>Object.assign(b,{x:8+b.c*(bw+gap), y:44+b.r*(bh+gap), w:bw, h:bh}));
-}
-function resetBall(){
-  Object.assign(ball,{stuck:true, wait:.8, vx:0, vy:0, hurt:0, angle:0, spin:0, x:pad.x, y:padY()-BALL_R});
-  combo = 0;
-}
-function launch(){
-  const a = (Math.random()*.6+.25)*(Math.random()<.5?-1:1);
-  ball.stuck = false; ball.vx = Math.sin(a)*speed(); ball.vy = -Math.cos(a)*speed(); ball.spin = ball.vx/BALL_R*.6;
-  tone(440,'square',.1,0,.12,880);
-}
-function hud(){
-  if(score>best){ best=score; try{ localStorage.setItem('gyul_brick_best',best); }catch(e){} }
-  $('score').textContent = String(score).padStart(5,'0');
-  $('best').textContent = String(best).padStart(5,'0');
-  $('stage').textContent = stage;
-  $('hearts').innerHTML = [0,1,2].map(i=>`<span style="color:${i<lives?'#f44755':'#cbd5e1'}">♥</span>`).join('');
-}
-function startGame(){
-  initAudio(); resize();
-  score=0; stage=1; lives=3; broken=0; particles=[]; texts=[];
-  pad.x=W/2; pad.w=80; pad.wideTime=0; keys.left=keys.right=false; dragX=null;
-  buildStage(); resetBall(); hud();
-  $('start').classList.add('hidden'); $('over').classList.add('hidden'); $('status').textContent='';
-  state='PLAYING';
-}
-function gameOver(){
-  state='OVER'; jingle([392,349,330,262],.17);
-  $('f-score').textContent = score.toLocaleString()+' PTS';
-  $('f-bricks').textContent = broken+' 개';
-  $('f-best').textContent = best.toLocaleString()+' PTS';
-  const text = `🍊 송송이 벽돌깨기\nSTAGE ${stage}, ${score.toLocaleString()}점 달성!\n\n${location.origin+location.pathname}`;
-  $('btn-share').href = 'https://x.com/intent/tweet?text='+encodeURIComponent(text);
-  $('over').classList.remove('hidden');
-}
-const say = (x,y,t,color='#ffca3a',size=16) => texts.push({x,y,t,color,size,life:.9});
-function burst(x,y,color){
-  for(let i=0;i<9;i++){ const a=Math.random()*6.28, s=50+Math.random()*130;
-    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,color,life:.5}); }
-}
-function hitBrick(b){
-  b.hp--; ball.hurt=.4; combo++;
-  const pts = 10*Math.min(combo,10); score += pts;
-  tone(320+Math.min(combo*30,400),'square',.09,0,.13,600+Math.min(combo*30,400));
-  burst(b.x+b.w/2,b.y+b.h/2,b.color[0]);
-  if(b.hp<=0){
-    broken++; bricks.splice(bricks.indexOf(b),1);
-    say(b.x+b.w/2,b.y+b.h,'+'+pts);
-    if(Math.random()<.1) items.push({x:b.x+b.w/2,y:b.y+b.h/2,type:Math.random()<.75?'W':'♥'});
-  }
-  hud();
-}
-
-/* ---------- 업데이트 ---------- */
-function update(dt){
-  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt;p.life-=dt}); particles=particles.filter(p=>p.life>0);
-  texts.forEach(t=>{t.y-=35*dt;t.life-=dt}); texts=texts.filter(t=>t.life>0);
-  if(state!=='PLAYING') return;
-
-  if(keys.left) pad.x -= 560*dt;
-  if(keys.right) pad.x += 560*dt;
-  if(dragX!==null) pad.x += (dragX-pad.x)*Math.min(1,dt*22);
-  if(pad.wideTime>0) pad.wideTime -= dt;
-  pad.w = pad.wideTime>0 ? 120 : 80;
-  pad.x = Math.max(pad.w/2+4, Math.min(W-pad.w/2-4, pad.x));
-  ball.hurt = Math.max(0, ball.hurt-dt);
-
-  items.forEach(it=>{
-    it.y += 175*dt;
-    if(it.y+ITEM_R>padY() && it.y-ITEM_R<padY()+PAD_H && Math.abs(it.x-pad.x)<pad.w/2+ITEM_R){
-      it.done = true; jingle([523,659,784,1047],.065);
-      if(it.type==='W'){ pad.wideTime=7; say(pad.x,padY()-30,'받침대 UP!'); }
-      else if(lives<3){ lives++; say(pad.x,padY()-30,'목숨 +1','#f44755'); }
-      else { score+=200; say(pad.x,padY()-30,'+200'); }
-      hud();
-    }
-  });
-  items = items.filter(it=>!it.done && it.y<H+20);
-
-  if(ball.stuck){
-    ball.x = pad.x; ball.y = padY()-BALL_R; ball.wait -= dt;
-    if(ball.wait<=0) launch();
-    return;
-  }
-  const steps = Math.ceil(speed()*dt/5), s = dt/steps;
-  for(let i=0;i<steps;i++){
-    ball.x += ball.vx*s; ball.y += ball.vy*s;
-    if(ball.x<BALL_R){ ball.x=BALL_R; ball.vx=Math.abs(ball.vx); ball.spin=-ball.spin; tone(220,'triangle',.05); }
-    if(ball.x>W-BALL_R){ ball.x=W-BALL_R; ball.vx=-Math.abs(ball.vx); ball.spin=-ball.spin; tone(220,'triangle',.05); }
-    if(ball.y<BALL_R){ ball.y=BALL_R; ball.vy=Math.abs(ball.vy); tone(220,'triangle',.05); }
-
-    if(ball.vy>0 && ball.y+BALL_R>=padY() && ball.y<padY()+PAD_H/2 && Math.abs(ball.x-pad.x)<=pad.w/2+BALL_R*.6){
-      let off = Math.max(-1,Math.min(1,(ball.x-pad.x)/(pad.w/2)));
-      if(Math.abs(off)<.12) off = off<0?-.12:.12;
-      const a = off*1.05;
-      ball.y = padY()-BALL_R; ball.vx = Math.sin(a)*speed(); ball.vy = -Math.cos(a)*speed();
-      ball.spin = ball.vx/BALL_R*.6; combo = 0; tone(180,'square',.07,0,.13,330);
-    }
-    for(const b of bricks){
-      const nx = Math.max(b.x,Math.min(ball.x,b.x+b.w)), ny = Math.max(b.y,Math.min(ball.y,b.y+b.h));
-      const dx = ball.x-nx, dy = ball.y-ny;
-      if(dx*dx+dy*dy > BALL_R*BALL_R) continue;
-      const ox = BALL_R+b.w/2-Math.abs(ball.x-(b.x+b.w/2)), oy = BALL_R+b.h/2-Math.abs(ball.y-(b.y+b.h/2));
-      if(ox<oy){ const d=Math.sign(ball.x-(b.x+b.w/2))||1; ball.vx=Math.abs(ball.vx)*d; ball.x+=ox*d; }
-      else     { const d=Math.sign(ball.y-(b.y+b.h/2))||1; ball.vy=Math.abs(ball.vy)*d; ball.y+=oy*d; }
-      hitBrick(b); break;
-    }
-    if(!bricks.length){
-      score += 500; stage++; say(W/2,H/2,'STAGE CLEAR!  +500','#ffca3a',24);
-      jingle([523,659,784,1047,784,1047],.09);
-      buildStage(); resetBall(); ball.wait = 1.6; hud(); return;
-    }
-    if(ball.y-BALL_R>H){
-      lives--; hud(); tone(190,'sawtooth',.25,0,.15,90);
-      if(lives<=0) gameOver(); else resetBall();
-      return;
-    }
-  }
-  ball.angle += ball.spin*dt;
-}
-
-/* ---------- 그리기 ---------- */
-function block(x,y,w,h,[main,light,dark]){
-  x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
-  ctx.fillStyle='#23222b'; ctx.fillRect(x,y,w,h);
-  ctx.fillStyle=main; ctx.fillRect(x+3,y+3,w-6,h-6);
-  ctx.fillStyle=light; ctx.fillRect(x+3,y+3,w-6,3);
-  ctx.fillStyle=dark; ctx.fillRect(x+3,y+h-6,w-6,3);
-}
-function cloud(x,y,s){
-  ctx.fillStyle='#fff'; ctx.fillRect(x,y,s*10,s*3); ctx.fillRect(x+s*2,y-s*2,s*6,s*2); ctx.fillRect(x+s*3,y-s*3,s*3,s);
-  ctx.fillStyle='#dbeafe'; ctx.fillRect(x,y+s*2,s*10,s);
-}
-function label(t,x,y,color,size){
-  ctx.font=`${size}px ${FONT}`; ctx.textAlign='center';
-  ctx.fillStyle='#23222b'; ctx.fillText(t,x+2,y+2); ctx.fillStyle=color; ctx.fillText(t,x,y);
-}
-let clock = 0;
-function render(){
-  const night = stage>=5;
-  ctx.fillStyle = night?'#1e2235':stage>=3?'#5e81ac':'#8ecae6'; ctx.fillRect(0,0,W,H);
-  if(night){ ctx.fillStyle='#fff3b0'; for(let i=0;i<18;i++) ctx.fillRect((i*73)%W,(i*97)%(H-80),4,4); }
-  [[.1,.5,4],[.65,.64,3],[.35,.76,5]].forEach(([fx,fy,s])=>cloud(Math.round((fx*W+clock*s*2)%(W+60))-50,Math.round(H*fy),s));
-  const f=H-22;
-  ctx.fillStyle='#23222b'; ctx.fillRect(0,f,W,4);
-  ctx.fillStyle='#52b788'; ctx.fillRect(0,f+4,W,8);
-  ctx.fillStyle='#bc6c25'; ctx.fillRect(0,f+12,W,10);
-  ctx.fillStyle='#dda15e'; for(let x=0;x<W;x+=24) ctx.fillRect(x+2,f+14,18,6);
-
-  bricks.forEach(b=>{
-    block(b.x,b.y,b.w,b.h,b.color);
-    if(b.hp>1){ ctx.fillStyle='#fff'; ctx.fillRect(Math.round(b.x+b.w/2-8),Math.round(b.y+b.h/2-2),4,4); ctx.fillRect(Math.round(b.x+b.w/2+4),Math.round(b.y+b.h/2-2),4,4); }
-  });
-  block(pad.x-pad.w/2,padY(),pad.w,PAD_H,pad.wideTime>0&&(pad.wideTime>2||Math.floor(clock*8)%2)?COLORS[1]:COLORS[0]);
-  items.forEach(it=>drawMandu(ctx,it.x,it.y,it.type));
-  if(state==='PLAYING') drawFace(ctx,ball.x,ball.y,N*2,ball.angle,ball.hurt>0);
-  particles.forEach(p=>{ctx.fillStyle=p.color;ctx.fillRect(Math.round(p.x),Math.round(p.y),5,5)});
-  texts.forEach(t=>label(t.t,t.x,t.y,t.color,t.size));
-  if(state==='PLAYING'){
-    if(combo>=2) label(`${combo} COMBO!`,58,26,'#ffca3a',16);
-    if(ball.stuck) label(`STAGE ${stage}  READY!`,W/2,H*.62,'#fff',24);
-  }
-}
-
-function resize(){
-  const nw = Math.max(240,Math.floor(canvas.parentElement.clientWidth)), nh = Math.max(300,Math.floor(canvas.parentElement.clientHeight));
-  if(nw===canvas.width && nh===canvas.height) return;
-  const sx = nw/W, sy = nh/H;
-  canvas.width=W=nw; canvas.height=H=nh; ctx.imageSmoothingEnabled=false;
-  pad.x*=sx; ball.x*=sx; ball.y*=sy; items.forEach(i=>{i.x*=sx;i.y*=sy});
-  layoutBricks();
-}
-
-let last = 0;
-function loop(t){
-  const dt = Math.min((t-last)/1000||0,.033); last=t; clock+=dt;
-  update(dt); render();
-  if(state==='READY'){ const g=$('preview').getContext('2d'); g.clearRect(0,0,96,96); drawFace(g,48,48,88,clock*2,clock%2.4>1.8); }
-  requestAnimationFrame(loop);
-}
-
-/* ---------- 조작 ---------- */
-const KEYMAP = {ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};
-addEventListener('keydown',e=>{
-  if(KEYMAP[e.key]){ keys[KEYMAP[e.key]]=true; dragX=null; e.preventDefault(); }
-  if((e.key===' '||e.key==='Enter') && state!=='PLAYING'){ e.preventDefault(); startGame(); }
-});
-addEventListener('keyup',e=>{ if(KEYMAP[e.key]) keys[KEYMAP[e.key]]=false; });
-const pointerX = e => e.clientX - canvas.getBoundingClientRect().left;
-canvas.addEventListener('pointerdown',e=>{ canvas.setPointerCapture(e.pointerId); dragX=pointerX(e); });
-canvas.addEventListener('pointermove',e=>{ if(dragX!==null || e.pointerType==='mouse') dragX=pointerX(e); });
-['pointerup','pointercancel'].forEach(n=>canvas.addEventListener(n,()=>dragX=null));
-['left','right'].forEach(k=>{
-  const b=$(k);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;dragX=null});
-  ['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,()=>keys[k]=false));
-  b.addEventListener('contextmenu',e=>e.preventDefault());
-});
-addEventListener('blur',()=>{keys.left=keys.right=false;dragX=null});
-$('sound').addEventListener('click',e=>{ muted=!muted; e.currentTarget.textContent=muted?'🔇':'🔊'; e.currentTarget.blur(); });
-$('btn-start').addEventListener('click',startGame);
-$('btn-restart').addEventListener('click',startGame);
-
-/* ---------- 점수 카드 저장 ---------- */
-$('btn-save').addEventListener('click',()=>{
-  const c=document.createElement('canvas'); c.width=600; c.height=340; const g=c.getContext('2d');
-  g.fillStyle='#181824'; g.fillRect(0,0,600,340);
-  g.fillStyle='#fffdf7'; g.fillRect(24,24,552,292);
-  g.strokeStyle='#23222b'; g.lineWidth=6; g.strokeRect(24,24,552,292);
-  const line=(t,y,col,size=24)=>{g.font=`${size}px ${FONT}`;g.fillStyle=col;g.fillText(t,52,y)};
-  line('송송이 벽돌깨기! SCORE',78,'#f44755',28);
-  line(`최종 점수 : ${score.toLocaleString()} PTS`,136,'#23222b');
-  line(`깬 벽돌   : ${broken} 개`,180,'#3b82f6');
-  line(`최고 기록 : ${best.toLocaleString()} PTS`,224,'#d49b17');
-  line('Made by @dorydory_kk',282,'#6b7280',16);
-  drawFace(g,478,190,120,-.25,true);
-  c.toBlob(async blob=>{
-    if(!blob) return;
-    const file=new File([blob],'songsong_brick_score.png',{type:'image/png'});
-    if(navigator.canShare && navigator.canShare({files:[file]})){
-      try{ await navigator.share({files:[file],title:'송송이 벽돌깨기!'}); $('status').textContent='공유 창에서 [이미지 저장]을 눌러주세요!'; return; }catch(e){}
-    }
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=file.name; a.click();
-    $('status').textContent='다운로드를 누른 뒤 사진에 저장하세요!';
-  },'image/png');
-});
-
-addEventListener('resize',resize);
-document.fonts && document.fonts.load('16px NeoDunggeunmo').catch(()=>{});
-resize(); hud(); requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+  const pal = type==='W' ? {K:'#23222b',L:'#fff1cf',S:'#e3b873'} : {K:'#2
